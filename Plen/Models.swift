@@ -14,6 +14,15 @@ struct Aircraft: Identifiable {
 
     var displayName: String { callsign.isEmpty ? (registration ?? id.uppercased()) : callsign }
 
+    /// The three-letter airline designator that prefixes airline callsigns (BAW in BAW56EC).
+    /// Registrations used as callsigns (GXUMA) have no digits after the third letter, so they yield nil.
+    var airlineCode: String? {
+        let prefix = callsign.prefix(3)
+        guard prefix.count == 3, prefix.allSatisfy(\.isLetter),
+              callsign.dropFirst(3).first?.isNumber == true else { return nil }
+        return String(prefix)
+    }
+
     var typeName: String? {
         guard let type else { return nil }
         return Aircraft.typeNames[type] ?? type
@@ -59,7 +68,6 @@ struct Airport {
 
 struct FlightRoute {
     let airline: String?
-    let airlineIATA: String?
     let origin: Airport
     let destination: Airport
 
@@ -111,7 +119,7 @@ struct RouteResponse: Decodable {
         let origin: Port
         let destination: Port
     }
-    struct Airline: Decodable { let name: String?; let iata: String? }
+    struct Airline: Decodable { let name: String? }
     struct Port: Decodable {
         let iata_code: String
         let municipality: String?

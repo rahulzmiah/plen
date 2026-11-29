@@ -173,7 +173,7 @@ final class FlightStore {
             let (data, response) = try await session.data(from: url)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status == 200, let r = try? JSONDecoder().decode(RouteResponse.self, from: data).response.flightroute {
-                routes[callsign] = FlightRoute(airline: r.airline?.name, airlineIATA: r.airline?.iata, origin: r.origin.airport, destination: r.destination.airport)
+                routes[callsign] = FlightRoute(airline: r.airline?.name, origin: r.origin.airport, destination: r.destination.airport)
             } else if status != 200 && status != 404 {
                 routeLookups.remove(callsign)   // transient failure: try again next poll
             }

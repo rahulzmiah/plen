@@ -10,30 +10,34 @@ struct DetailCard: View {
         let sighting = store.sighting(of: aircraft, at: now)
         let route = store.routes[aircraft.callsign]
         let pinned = store.pinnedID == aircraft.id
+        let hasLogo = AirlineLogo.has(aircraft.airlineCode)
 
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Button { store.pinnedID = nil } label: {
-                        HStack(spacing: 5) {
-                            Text(pinned ? "Pinned" : "Nearest to you").caption(pinned ? Theme.amber : Theme.secondary)
-                            if pinned {
-                                Image(systemName: "xmark").font(.system(size: 7, weight: .bold)).foregroundStyle(Theme.amber)
+                    if hasLogo { AirlineLogo(code: aircraft.airlineCode, size: 28) }
+                    DotText(aircraft.displayName, cell: min(4.6, 210 / CGFloat(aircraft.displayName.count * 6)))
+                    Text(route?.airline ?? aircraft.typeName ?? "Unknown operator")
+                        .font(.system(size: 14, weight: .light))
+                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        TrendPill(rate: aircraft.verticalRate)
+                        if pinned {
+                            Button { store.pinnedID = nil } label: {
+                                HStack(spacing: 4) {
+                                    Text("Pinned").font(.system(size: 10.5))
+                                    Image(systemName: "xmark").font(.system(size: 7, weight: .bold))
+                                }
+                                .foregroundStyle(Theme.amber)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(Theme.amber.opacity(0.12), in: Capsule())
+                                .overlay(Capsule().stroke(Theme.amber.opacity(0.3), lineWidth: 1))
                             }
+                            .buttonStyle(.plain)
+                            .help("Go back to following the nearest aircraft")
                         }
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!pinned)
-                    .help(pinned ? "Go back to following the nearest aircraft" : "")
-
-                    DotText(aircraft.displayName, cell: min(4.6, 210 / CGFloat(aircraft.displayName.count * 6)))
-                    HStack(spacing: 7) {
-                        AirlineLogo(iata: route?.airlineIATA).id(route?.airlineIATA)
-                        Text(route?.airline ?? aircraft.typeName ?? "Unknown operator")
-                            .font(.system(size: 14, weight: .light))
-                            .lineLimit(1)
-                    }
-                    TrendPill(rate: aircraft.verticalRate)
                 }
                 Spacer(minLength: 8)
                 LookGauge(bearing: sighting.bearing, elevation: sighting.elevation)
@@ -166,20 +170,33 @@ struct RouteStrip: View {
     }
 }
 
-/// The airline's mark at favicon size. Draws nothing when there is no airline or no logo for it.
+/// The airline's logo from the bundled set, keyed by its three-letter designator.
+/// Draws nothing for airlines we don't ship a logo for.
 struct AirlineLogo: View {
-    let iata: String?
-    var size: CGFloat = 18
+    let code: String?
+    var size: CGFloat = 28   // height; width follows the logo, up to 3.2x
 
     var body: some View {
-        if let iata, let url = URL(string: "https://pics.avs.io/al_square/64/64/\(iata)@2x.png") {
-            AsyncImage(url: url) { phase in
-                if let image = phase.image {
-                    image.resizable().interpolation(.high).scaledToFit()
-                        .frame(width: size, height: size)
-                        .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
-                }
-            }
+        if let code, let image = AirlineLogo.image(for: code) {
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(maxWidth: size * 3.2, maxHeight: size, alignment: .leading)
+                .fixedSize()
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.16, style: .continuous))
         }
+    }
+
+    static func has(_ code: String?) -> Bool { code.flatMap(image(for:)) != nil }
+
+    private static var cache: [String: NSImage?] = [:]
+
+    private static func image(for code: String) -> NSImage? {
+        if let cached = cache[code] { return cached }
+        let image = Bundle.main.url(forResource: code, withExtension: "png", subdirectory: "Logos")
+            .flatMap(NSImage.init(contentsOf:))
+        cache[code] = image
+        return image
     }
 }

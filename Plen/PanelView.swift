@@ -14,7 +14,7 @@ struct PanelView: View {
             }
             .padding(.top, mapHeight - overlap)
         }
-        .frame(width: 380, height: 590 + CGFloat(min(max(store.aircraft.count - 1, 0), 3)) * 50)
+        .frame(width: 380, height: 618 + CGFloat(min(max(store.aircraft.count - 1, 0), 3)) * 50)
         .background(Theme.background)
         .preferredColorScheme(.dark)
         .onAppear { store.panelOpen = true }

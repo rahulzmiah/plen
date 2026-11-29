@@ -7,7 +7,12 @@ targets:
   Plen:
     type: application
     platform: macOS
-    sources: [Plen]
+    sources:
+      - path: Plen
+        excludes: [Logos]
+      - path: Plen/Logos
+        type: folder
+        buildPhase: resources
     info:
       path: Plen/Info.plist
       properties:
