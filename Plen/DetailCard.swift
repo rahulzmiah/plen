@@ -40,7 +40,7 @@ struct DetailCard: View {
                     }
                 }
                 Spacer(minLength: 8)
-                LookGauge(bearing: sighting.bearing, elevation: sighting.elevation)
+                LookGauge(bearing: sighting.bearing, elevation: sighting.elevation, facing: store.facing)
                     .frame(width: 104, height: 104)
             }
 
@@ -97,8 +97,15 @@ private struct TrendPill: View {
 struct LookGauge: View {
     let bearing: Double
     let elevation: Double
+    /// When set, the top of the ring is straight ahead rather than north.
+    var facing: Double? = nil
+
+    private var label: String {
+        facing.map { Geo.relative(bearing, facing: $0) } ?? "Look \(Geo.compass(bearing))"
+    }
 
     var body: some View {
+        let bearing = (self.bearing - (facing ?? 0) + 360).truncatingRemainder(dividingBy: 360)
         ZStack {
             Canvas { context, size in
                 let centre = CGPoint(x: size.width / 2, y: size.height / 2)
@@ -122,11 +129,11 @@ struct LookGauge: View {
             }
             VStack(spacing: 6) {
                 DotText("\(Int(elevation.rounded()))°", cell: 3)
-                Text("Look \(Geo.compass(bearing))").caption(.white.opacity(0.75))
+                Text(label).caption(.white.opacity(0.75))
             }
             .offset(y: 3)
         }
-        .help("Look \(Geo.compass(bearing)), about \(Int(elevation.rounded()))° above the horizon")
+        .help("\(label) (\(Geo.compass(self.bearing))), about \(Int(elevation.rounded()))° above the horizon")
     }
 }
 

@@ -5,6 +5,7 @@ struct RadarMap: View {
     @Environment(FlightStore.self) private var store
     @State private var camera: MapCameraPosition = .automatic
     @State private var centre: CLLocationCoordinate2D?
+    @State private var heading: Double = 0     // the map's current rotation, tracked live
 
     private static let airports: [(String, CLLocationCoordinate2D)] = [
         ("LHR", .init(latitude: 51.4700, longitude: -0.4543)),
@@ -69,14 +70,17 @@ struct RadarMap: View {
 
             ForEach(store.aircraft) { aircraft in
                 Annotation("", coordinate: aircraft.position(at: now), anchor: .center) {
-                    PlaneMarker(aircraft: aircraft, focused: aircraft.id == focus?.id)
+                    PlaneMarker(aircraft: aircraft, focused: aircraft.id == focus?.id, mapHeading: heading)
                         .onTapGesture { store.pinnedID = aircraft.id }
                 }
             }
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
         .mapControlVisibility(.hidden)
-        .onMapCameraChange(frequency: .onEnd) { centre = $0.region.center }
+        .onMapCameraChange(frequency: .continuous) {
+            centre = $0.camera.centerCoordinate
+            heading = $0.camera.heading
+        }
     }
 
     private var header: some View {
@@ -89,7 +93,7 @@ struct RadarMap: View {
             GlassButton(symbol: "scope", help: "Re-centre on home") {
                 withAnimation(.easeInOut(duration: 0.5)) { reframe() }
             }
-            SettingsMenu(mapCentre: centre)
+            SettingsMenu(mapCentre: centre, mapHeading: heading)
         }
         .padding(.horizontal, 18)
         .padding(.top, 16)
@@ -103,9 +107,12 @@ struct RadarMap: View {
 
     private func reframe() {
         let span = store.radiusKm * 1000 * 2.5
-        // Nudge the centre north so the ring clears the card that overlaps the bottom of the map.
-        let centre = Geo.destination(from: store.home, bearing: 180, metres: span * 0.04)
-        camera = .region(MKCoordinateRegion(center: centre, latitudinalMeters: span, longitudinalMeters: span))
+        let up = store.facing ?? 0
+        // Nudge the centre towards the top so the ring clears the card that overlaps the bottom of the map.
+        let centre = Geo.destination(from: store.home, bearing: up + 180, metres: span * 0.04)
+        // MapKit's camera has a 30° field of view, so this distance shows `span` metres top to bottom.
+        let distance = span / (2 * tan(15 * Double.pi / 180))
+        camera = .camera(MapCamera(centerCoordinate: centre, distance: distance, heading: up, pitch: 0))
     }
 }
 
@@ -129,6 +136,7 @@ private struct HomeMarker: View {
 private struct PlaneMarker: View {
     let aircraft: Aircraft
     let focused: Bool
+    let mapHeading: Double
 
     var body: some View {
         ZStack {
@@ -142,7 +150,7 @@ private struct PlaneMarker: View {
             Image(systemName: "airplane")
                 .font(.system(size: focused ? 15 : 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(focused ? 1 : 0.8))
-                .rotationEffect(.degrees((aircraft.track ?? 90) - 90))   // the glyph points east
+                .rotationEffect(.degrees((aircraft.track ?? 90) - 90 - mapHeading))   // the glyph points east
                 .shadow(color: .black.opacity(0.6), radius: 2)
         }
         .frame(width: 34, height: 34)

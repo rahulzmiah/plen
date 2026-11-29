@@ -20,6 +20,16 @@ final class FlightStore {
     /// Bumped whenever home or radius changes so the map can re-frame.
     private(set) var frameVersion = 0
 
+    /// The compass heading you face at your desk. When set, the map and the look gauge turn so that
+    /// "up" is straight ahead, and a plane drawn on the right really is out of the window on your right.
+    /// A Mac has no compass, so this is set by hand. Nil means north-up.
+    var facing: Double? {
+        didSet {
+            UserDefaults.standard.set(facing, forKey: "facing")
+            frameVersion += 1
+        }
+    }
+
     var pinnedID: String?
     var panelOpen = false { didSet { if panelOpen { nextFetch = .distantPast } } }
     var radiusKm: Double {
@@ -46,6 +56,7 @@ final class FlightStore {
     private init() {
         let d = UserDefaults.standard
         radiusKm = d.object(forKey: "radiusKm") as? Double ?? 10
+        facing = d.object(forKey: "facing") as? Double
         if let lat = d.object(forKey: "homeLat") as? Double, let lon = d.object(forKey: "homeLon") as? Double {
             home = CLLocationCoordinate2D(latitude: lat, longitude: lon)
             homeSource = HomeSource(rawValue: d.string(forKey: "homeSource") ?? "") ?? .located

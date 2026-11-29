@@ -30,6 +30,13 @@ enum Geo {
         return CLLocationCoordinate2D(latitude: lat2.degrees, longitude: lon2.degrees)
     }
 
+    /// Where a bearing lies relative to the way you're facing.
+    static func relative(_ bearing: Double, facing: Double) -> String {
+        let names = ["Ahead", "Front right", "Right", "Back right", "Behind", "Back left", "Left", "Front left"]
+        let turn = (bearing - facing + 720).truncatingRemainder(dividingBy: 360)
+        return names[Int((turn + 22.5) / 45) % 8]
+    }
+
     static func compass(_ bearing: Double) -> String {
         let names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
         return names[Int((bearing + 22.5) / 45) % 8]

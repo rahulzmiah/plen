@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsMenu: View {
     @Environment(FlightStore.self) private var store
     let mapCentre: CLLocationCoordinate2D?
+    let mapHeading: Double
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -19,6 +20,18 @@ struct SettingsMenu: View {
             }
             .disabled(mapCentre == nil)
             Button("Use My Location") { store.useCurrentLocation() }
+            Divider()
+            Picker("I'm Facing", selection: $store.facing) {
+                Text("North Up (Off)").tag(Double?.none)
+                Divider()
+                ForEach(Array(["North", "North-East", "East", "South-East", "South", "South-West", "West", "North-West"].enumerated()), id: \.offset) { i, name in
+                    Text(name).tag(Double?.some(Double(i) * 45))
+                }
+                if let facing = store.facing, facing.truncatingRemainder(dividingBy: 45) != 0 {
+                    Text("Custom (\(Int(facing.rounded()))°)").tag(Double?.some(facing))
+                }
+            }
+            Button("Set Facing to Current Map Rotation") { store.facing = mapHeading.rounded() }
             Divider()
             Toggle("Launch at Login", isOn: $launchAtLogin)
             Divider()

@@ -17,7 +17,7 @@ targets:
       path: Plen/Info.plist
       properties:
         CFBundleDisplayName: Plen
-        CFBundleShortVersionString: "1.0.1"
+        CFBundleShortVersionString: "1.0.2"
         CFBundleVersion: "1"
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
