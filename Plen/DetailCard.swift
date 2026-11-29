@@ -15,7 +15,7 @@ struct DetailCard: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 10) {
-                    if hasLogo { AirlineLogo(code: aircraft.airlineCode, size: 28) }
+                    if hasLogo { AirlineLogo(code: aircraft.airlineCode) }
                     DotText(aircraft.displayName, cell: min(4.6, 210 / CGFloat(aircraft.displayName.count * 6)))
                     Text(route?.airline ?? aircraft.typeName ?? "Unknown operator")
                         .font(.system(size: 14, weight: .light))
@@ -174,7 +174,7 @@ struct RouteStrip: View {
 /// Draws nothing for airlines we don't ship a logo for.
 struct AirlineLogo: View {
     let code: String?
-    var size: CGFloat = 28   // height; width follows the logo, up to 3.2x
+    var size: CGFloat = 16   // height: half the callsign's. Width follows the logo, up to 8x.
 
     var body: some View {
         if let code, let image = AirlineLogo.image(for: code) {
@@ -182,9 +182,8 @@ struct AirlineLogo: View {
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
-                .frame(maxWidth: size * 3.2, maxHeight: size, alignment: .leading)
+                .frame(maxWidth: size * 8, maxHeight: size, alignment: .leading)
                 .fixedSize()
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.16, style: .continuous))
         }
     }
 
