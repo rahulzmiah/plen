@@ -1,0 +1,28 @@
+name: Plen
+options:
+  bundleIdPrefix: com.rahulzmiah
+  deploymentTarget:
+    macOS: "14.0"
+targets:
+  Plen:
+    type: application
+    platform: macOS
+    sources: [Plen]
+    info:
+      path: Plen/Info.plist
+      properties:
+        CFBundleDisplayName: Plen
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        LSUIElement: true
+        LSApplicationCategoryType: public.app-category.utilities
+        NSLocationWhenInUseUsageDescription: Plen uses your location to show the aircraft flying over you.
+        NSLocationUsageDescription: Plen uses your location to show the aircraft flying over you.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rahulzmiah.plen
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: NO
+        GENERATE_INFOPLIST_FILE: NO
