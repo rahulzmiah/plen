@@ -30,6 +30,14 @@ enum Geo {
         return CLLocationCoordinate2D(latitude: lat2.degrees, longitude: lon2.degrees)
     }
 
+    /// A pie slice centred on `a`, `width` degrees wide and pointing along `bearing`.
+    static func sector(from a: CLLocationCoordinate2D, bearing: Double, width: Double, metres: Double) -> [CLLocationCoordinate2D] {
+        let steps = 24
+        return [a] + (0...steps).map {
+            destination(from: a, bearing: bearing - width / 2 + width * Double($0) / Double(steps), metres: metres)
+        }
+    }
+
     /// Where a bearing lies relative to the way you're facing.
     static func relative(_ bearing: Double, facing: Double) -> String {
         let names = ["Ahead", "Front right", "Right", "Back right", "Behind", "Back left", "Left", "Front left"]

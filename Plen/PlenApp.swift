@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         FlightStore.shared.start()
+        Updater.shared.start()
 
         // `--window` shows the panel in an ordinary window, which is easier to inspect than a popover.
         if CommandLine.arguments.contains("--window") {

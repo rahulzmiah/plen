@@ -13,6 +13,9 @@ struct RadarMap: View {
         ("LCY", .init(latitude: 51.5053, longitude: 0.0553)),
     ]
 
+    /// How wide the cone of view ahead is drawn, in degrees.
+    private static let viewWidth = 90.0
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { timeline in
             map(now: timeline.date)
@@ -38,6 +41,22 @@ struct RadarMap: View {
             MapCircle(center: store.home, radius: store.radiusKm * 1000)
                 .foregroundStyle(Theme.violet.opacity(0.07))
                 .stroke(Color.white.opacity(0.4), lineWidth: 1)
+
+            if let facing = store.facing {
+                // The view ahead: a wedge that brightens towards home, edged where your field of view ends.
+                let reach = store.radiusKm * 1000
+                ForEach([1.0, 0.66, 0.33], id: \.self) { fraction in
+                    MapPolygon(coordinates: Geo.sector(from: store.home, bearing: facing, width: Self.viewWidth,
+                                                       metres: reach * fraction))
+                        .foregroundStyle(Color.white.opacity(0.055))
+                }
+                MapPolyline(coordinates: [
+                    Geo.destination(from: store.home, bearing: facing - Self.viewWidth / 2, metres: reach),
+                    store.home,
+                    Geo.destination(from: store.home, bearing: facing + Self.viewWidth / 2, metres: reach),
+                ])
+                .stroke(Color.white.opacity(0.45), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [2, 4]))
+            }
 
             ForEach(Self.airports, id: \.0) { code, coordinate in
                 Annotation("", coordinate: coordinate, anchor: .center) {

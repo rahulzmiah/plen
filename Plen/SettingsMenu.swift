@@ -10,6 +10,7 @@ struct SettingsMenu: View {
 
     var body: some View {
         @Bindable var store = store
+        @Bindable var updater = Updater.shared
         Menu {
             Picker("Radius", selection: $store.radiusKm) {
                 ForEach(FlightStore.radiusOptions, id: \.self) { Text("\(Int($0)) km").tag($0) }
@@ -34,6 +35,9 @@ struct SettingsMenu: View {
             Button("Set Facing to Current Map Rotation") { store.facing = mapHeading.rounded() }
             Divider()
             Toggle("Launch at Login", isOn: $launchAtLogin)
+            Divider()
+            Toggle("Update Automatically", isOn: $updater.automatic)
+            Button(updater.menuTitle) { updater.act() }.disabled(updater.busy)
             Divider()
             Button("Quit Plen") { NSApplication.shared.terminate(nil) }
         } label: {
