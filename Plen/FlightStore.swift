@@ -1,3 +1,4 @@
+import AppKit
 import CoreLocation
 import Observation
 import SwiftUI
@@ -44,6 +45,8 @@ final class FlightStore {
     private var nextFetch = Date.distantPast
     private var loop: Task<Void, Never>?
     private let location = LocationProvider()
+    private var wakeObserver: NSObjectProtocol?
+    private var wakeRelocate: Task<Void, Never>?
     /// Keeps App Nap from stalling the poll timer while the app has no visible window,
     /// which would leave a stale callsign in the menu bar.
     private var activity: NSObjectProtocol?
@@ -81,9 +84,22 @@ final class FlightStore {
     func start() {
         location.onFix = { [weak self] coordinate in
             guard let self, self.homeSource != .manual else { return }
+            // A repeat fix from the same spot shouldn't re-frame the map under the user.
+            if self.homeSource == .located,
+               CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+                .distance(from: CLLocation(latitude: self.home.latitude, longitude: self.home.longitude)) < 100 {
+                return
+            }
             self.setHome(coordinate, source: .located)
         }
         if homeSource != .manual { location.request() }
+
+        // A laptop may have been carried somewhere new while asleep, so look again on wake.
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.relocateAfterWake() }
+        }
 
         activity = ProcessInfo.processInfo.beginActivity(
             options: .userInitiatedAllowingIdleSystemSleep, reason: "Polling for aircraft overhead")
@@ -95,6 +111,20 @@ final class FlightStore {
                     await self.refresh()
                 }
                 try? await Task.sleep(for: .milliseconds(500))
+            }
+        }
+    }
+
+    /// Wi-Fi is often still reconnecting just after wake, and a fix needs it, so try a few times.
+    private func relocateAfterWake() {
+        guard homeSource != .manual else { return }
+        nextFetch = .distantPast
+        wakeRelocate?.cancel()
+        wakeRelocate = Task { [weak self] in
+            for delay in [3, 20, 60] {
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled, let self, self.homeSource != .manual else { return }
+                self.location.request()
             }
         }
     }
