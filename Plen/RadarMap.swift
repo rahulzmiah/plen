@@ -17,7 +17,8 @@ struct RadarMap: View {
     private static let viewWidth = 90.0
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+        // Rebuilding the map is the costliest thing the panel does, so only tick while there's a plane to move.
+        TimelineView(.periodic(from: .now, by: store.aircraft.isEmpty ? 3600 : 1)) { timeline in
             map(now: timeline.date)
         }
         .overlay {

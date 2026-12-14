@@ -32,20 +32,24 @@ final class FlightStore {
     }
 
     var pinnedID: String?
-    var panelOpen = false { didSet { if panelOpen { nextFetch = .distantPast } } }
+    var panelOpen = false { didSet { if panelOpen { fetchNow() } } }
     var radiusKm: Double {
         didSet {
             UserDefaults.standard.set(radiusKm, forKey: "radiusKm")
             frameVersion += 1
-            nextFetch = .distantPast
+            fetchNow()
         }
     }
 
     private var routeLookups: Set<String> = []
     private var nextFetch = Date.distantPast
     private var loop: Task<Void, Never>?
+    /// The loop's current wait. Cancelling it makes the loop look again straight away.
+    private var nap: Task<Void, Never>?
+    /// True while the displays are asleep or the screen is locked: nobody can see the menu bar, so don't poll.
+    private var screensAsleep = false
     private let location = LocationProvider()
-    private var wakeObserver: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
     private var wakeRelocate: Task<Void, Never>?
     /// Keeps App Nap from stalling the poll timer while the app has no visible window,
     /// which would leave a stale callsign in the menu bar.
@@ -95,30 +99,48 @@ final class FlightStore {
         if homeSource != .manual { location.request() }
 
         // A laptop may have been carried somewhere new while asleep, so look again on wake.
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.relocateAfterWake() }
-        }
+        observe(NSWorkspace.didWakeNotification) { $0.relocateAfterWake() }
+        observe(NSWorkspace.screensDidSleepNotification) { $0.screensAsleep = true }
+        observe(NSWorkspace.sessionDidResignActiveNotification) { $0.screensAsleep = true }
+        observe(NSWorkspace.screensDidWakeNotification) { $0.screensAsleep = false; $0.fetchNow() }
+        observe(NSWorkspace.sessionDidBecomeActiveNotification) { $0.screensAsleep = false; $0.fetchNow() }
 
         activity = ProcessInfo.processInfo.beginActivity(
             options: .userInitiatedAllowingIdleSystemSleep, reason: "Polling for aircraft overhead")
 
         loop = Task { [weak self] in
             while !Task.isCancelled {
-                if let self, Date.now >= self.nextFetch {
+                guard let self else { return }
+                if !self.screensAsleep, Date.now >= self.nextFetch {
                     self.nextFetch = Date.now.addingTimeInterval(self.panelOpen ? 5 : 30)
                     await self.refresh()
                 }
-                try? await Task.sleep(for: .milliseconds(500))
+                // Sleep until the next poll is due rather than checking on a short tick, and give the
+                // system some slack so it can line the wake-up up with others.
+                let wait = self.screensAsleep ? 3600 : max(self.nextFetch.timeIntervalSinceNow, 0.05)
+                let nap = Task { _ = try? await Task.sleep(for: .seconds(wait), tolerance: .seconds(wait / 10)) }
+                self.nap = nap
+                await nap.value
             }
         }
+    }
+
+    /// Poll as soon as possible, cutting short any wait in progress.
+    private func fetchNow() {
+        nextFetch = .distantPast
+        nap?.cancel()
+    }
+
+    private func observe(_ name: Notification.Name, _ handler: @escaping (FlightStore) -> Void) {
+        observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { if let self { handler(self) } }
+        })
     }
 
     /// Wi-Fi is often still reconnecting just after wake, and a fix needs it, so try a few times.
     private func relocateAfterWake() {
         guard homeSource != .manual else { return }
-        nextFetch = .distantPast
+        fetchNow()
         wakeRelocate?.cancel()
         wakeRelocate = Task { [weak self] in
             for delay in [3, 20, 60] {
@@ -142,7 +164,7 @@ final class FlightStore {
         d.set(coordinate.longitude, forKey: "homeLon")
         d.set(source.rawValue, forKey: "homeSource")
         frameVersion += 1
-        nextFetch = .distantPast
+        fetchNow()
     }
 
     // MARK: Fetching

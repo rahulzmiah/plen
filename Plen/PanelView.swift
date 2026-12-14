@@ -4,21 +4,26 @@ struct PanelView: View {
     @Environment(FlightStore.self) private var store
     private let mapHeight: CGFloat = 290
     private let overlap: CGFloat = 46
+    /// The menu bar keeps the panel's window alive after it closes, and SwiftUI carries on driving the map,
+    /// the pulse and the clocks inside it. Building them only while the panel is showing lets the app go idle.
+    @State private var visible = true
 
     var body: some View {
         ZStack(alignment: .top) {
-            RadarMap().frame(height: mapHeight)
+            if visible {
+                RadarMap().frame(height: mapHeight)
 
-            TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                sheet(now: timeline.date)
+                TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                    sheet(now: timeline.date)
+                }
+                .padding(.top, mapHeight - overlap)
             }
-            .padding(.top, mapHeight - overlap)
         }
         .frame(width: 380, height: 606 + CGFloat(min(max(store.aircraft.count - 1, 0), 3)) * 50)
         .background(Theme.background)
         .preferredColorScheme(.dark)
-        .onAppear { store.panelOpen = true }
-        .onDisappear { store.panelOpen = false }
+        .onAppear { visible = true; store.panelOpen = true }
+        .onDisappear { visible = false; store.panelOpen = false }
     }
 
     private func sheet(now: Date) -> some View {
