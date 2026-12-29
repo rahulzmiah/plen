@@ -9,6 +9,7 @@ struct DetailCard: View {
     var body: some View {
         let sighting = store.sighting(of: aircraft, at: now)
         let route = store.routes[aircraft.callsign]
+        let info = store.info[aircraft.id]
         let pinned = store.pinnedID == aircraft.id
         let hasLogo = AirlineLogo.has(aircraft.airlineCode)
 
@@ -17,11 +18,11 @@ struct DetailCard: View {
                 VStack(alignment: .leading, spacing: 10) {
                     if hasLogo { AirlineLogo(code: aircraft.airlineCode) }
                     DotText(aircraft.displayName, cell: min(4.6, 210 / CGFloat(aircraft.displayName.count * 6)))
-                    Text(route?.airline ?? aircraft.typeName ?? "Unknown operator")
+                    Text(route?.airline ?? info?.owner ?? aircraft.typeName ?? "Unknown operator")
                         .font(.system(size: 14, weight: .light))
                         .lineLimit(1)
                     HStack(spacing: 6) {
-                        TrendPill(rate: aircraft.verticalRate)
+                        TrendPill(rate: aircraft.verticalRate, hovering: aircraft.isHovering)
                         if pinned {
                             Button { store.pinnedID = nil } label: {
                                 HStack(spacing: 4) {
@@ -46,6 +47,8 @@ struct DetailCard: View {
 
             if let route {
                 RouteStrip(route: route, progress: route.progress(at: aircraft.position(at: now)))
+            } else if aircraft.isHelicopter || aircraft.role != nil {
+                AirframeStrip(aircraft: aircraft, info: info)
             } else {
                 Text("No route on file for this flight").caption(Theme.tertiary)
                     .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
@@ -75,11 +78,13 @@ private struct Stat: View {
 
 private struct TrendPill: View {
     let rate: Double?
+    var hovering = false
 
     var body: some View {
         let r = rate ?? 0
         let (symbol, word): (String, String) =
-            r > 250 ? ("arrow.up.right", "Climbing") : r < -250 ? ("arrow.down.right", "Descending") : ("arrow.right", "Level")
+            r > 250 ? ("arrow.up.right", "Climbing") : r < -250 ? ("arrow.down.right", "Descending")
+            : hovering ? ("smallcircle.filled.circle", "Hovering") : ("arrow.right", "Level")
         HStack(spacing: 5) {
             Image(systemName: symbol).font(.system(size: 8, weight: .semibold))
             Text(abs(r) > 250 ? "\(word) \(Int(abs(r).rounded())) ft/min" : word)
@@ -134,6 +139,40 @@ struct LookGauge: View {
             .offset(y: 3)
         }
         .help("\(label) (\(Geo.compass(self.bearing))), about \(Int(elevation.rounded()))° above the horizon")
+    }
+}
+
+/// Stands in for the route on aircraft that don't fly one: what it's for, what it is, where it's registered.
+private struct AirframeStrip: View {
+    let aircraft: Aircraft
+    let info: AircraftInfo?
+
+    var body: some View {
+        let model = [info?.manufacturer, info?.model ?? aircraft.typeName].compactMap { $0 }.joined(separator: " ")
+        let details = [aircraft.registration, info?.country].compactMap { $0 }.joined(separator: " · ")
+        HStack(spacing: 12) {
+            if let photo = info?.photo {
+                AsyncImage(url: photo) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    Color.white.opacity(0.06)
+                }
+                .frame(width: 64, height: 42)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(.white.opacity(0.1), lineWidth: 1))
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                if let role = aircraft.role { Text(role).caption(Theme.amber) }
+                Text(model.isEmpty ? "Unknown type" : model)
+                    .font(.system(size: 13, weight: .regular))
+                    .lineLimit(1)
+                if !details.isEmpty {
+                    Text(details).font(.system(size: 11, weight: .light)).foregroundStyle(Theme.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
     }
 }
 

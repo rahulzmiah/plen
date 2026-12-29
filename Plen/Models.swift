@@ -11,6 +11,8 @@ struct Aircraft: Identifiable {
     var verticalRate: Double?   // ft/min
     var coordinate: CLLocationCoordinate2D
     var positionTime: Date      // when the position was actually valid
+    var isHelicopter = false
+    var isMilitary = false
 
     var displayName: String { callsign.isEmpty ? (registration ?? id.uppercased()) : callsign }
 
@@ -22,6 +24,16 @@ struct Aircraft: Identifiable {
               callsign.dropFirst(3).first?.isNumber == true else { return nil }
         return String(prefix)
     }
+
+    /// What the aircraft is doing, where the callsign or database says so.
+    var role: String? {
+        if callsign.hasPrefix("HLE") { return "Air ambulance" }   // ICAO "Helimed": UK air ambulances
+        if isMilitary { return "Military" }
+        return isHelicopter ? "Helicopter" : nil
+    }
+
+    /// Barely moving over the ground. Only a helicopter (or a balloon) does this in the air.
+    var isHovering: Bool { isHelicopter && (speedKt ?? 0) < 10 }
 
     var typeName: String? {
         guard let type else { return nil }
@@ -43,6 +55,20 @@ struct Aircraft: Identifiable {
         "B772": "777-200", "B77L": "777-200LR", "B77W": "777-300ER", "B788": "787-8", "B789": "787-9",
         "B78X": "787-10", "BCS1": "A220-100", "BCS3": "A220-300", "E170": "E170", "E75L": "E175",
         "E190": "E190", "E195": "E195", "E290": "E190-E2", "E295": "E195-E2", "AT76": "ATR 72", "DH8D": "Dash 8",
+        // Helicopters
+        "A109": "AW109", "A119": "AW119", "A139": "AW139", "A169": "AW169", "A189": "AW189", "EH10": "AW101",
+        "EC20": "Colibri", "EC30": "H130", "EC35": "H135", "EC45": "H145", "EC55": "H155", "EC75": "H175",
+        "AS50": "Écureuil", "AS55": "TwinStar", "AS65": "Dauphin", "AS32": "Super Puma", "EC25": "H225",
+        "H160": "H160", "R22": "Robinson R22", "R44": "Robinson R44", "R66": "Robinson R66",
+        "B06": "JetRanger", "B407": "Bell 407", "B412": "Bell 412", "B429": "Bell 429", "B505": "Bell 505",
+        "S76": "S-76", "S92": "S-92", "H47": "Chinook", "H60": "Black Hawk", "NH90": "NH90",
+    ]
+
+    /// Fallback for feeds that don't send an emitter category.
+    static let helicopterTypes: Set<String> = [
+        "A109", "A119", "A139", "A169", "A189", "EH10", "EC20", "EC30", "EC35", "EC45", "EC55", "EC75", "AS50",
+        "AS55", "AS65", "AS32", "EC25", "H160", "R22", "R44", "R66", "B06", "B407", "B412", "B429", "B505",
+        "S76", "S92", "H47", "H60", "NH90", "BK17", "MI8", "LYNX", "PUMA", "GAZL",
     ]
 }
 
@@ -99,6 +125,8 @@ struct ADSBResponse: Decodable {
         let lat: Double?
         let lon: Double?
         let seen_pos: Double?
+        let category: String?   // ADS-B emitter category: A7 is rotorcraft
+        let dbFlags: Int?       // bit 0: military
     }
 
     /// `alt_baro` is a number of feet, or the string "ground".
@@ -129,5 +157,26 @@ struct RouteResponse: Decodable {
             Airport(iata: iata_code, city: municipality ?? "",
                     coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude))
         }
+    }
+}
+
+/// What adsbdb knows about an airframe from its registration record.
+struct AircraftInfo {
+    let manufacturer: String?
+    let model: String?
+    let owner: String?
+    let country: String?
+    let photo: URL?
+}
+
+struct AircraftInfoResponse: Decodable {
+    let response: Body
+    struct Body: Decodable { let aircraft: Raw }
+    struct Raw: Decodable {
+        let type: String?
+        let manufacturer: String?
+        let registered_owner: String?
+        let registered_owner_country_name: String?
+        let url_photo_thumbnail: String?
     }
 }

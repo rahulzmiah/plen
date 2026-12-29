@@ -20,7 +20,7 @@ private struct MenuBarLabel: View {
 
     var body: some View {
         if let nearest = store.aircraft.first {
-            Image(systemName: "airplane")
+            if nearest.isHelicopter { Image(nsImage: CraftGlyph.menuBarHelicopter) } else { Image(systemName: "airplane") }
             Text(nearest.displayName)
         } else {
             Image(systemName: "airplane")

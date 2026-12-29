@@ -167,8 +167,7 @@ private struct PlaneMarker: View {
                     .frame(width: 34, height: 34)
                 Circle().stroke(Theme.amber.opacity(0.8), lineWidth: 1).frame(width: 34, height: 34)
             }
-            Image(systemName: "airplane")
-                .font(.system(size: focused ? 15 : 12, weight: .semibold))
+            CraftGlyph(helicopter: aircraft.isHelicopter, size: focused ? 15 : 12)
                 .foregroundStyle(.white.opacity(focused ? 1 : 0.8))
                 .rotationEffect(.degrees((aircraft.track ?? 90) - 90 - mapHeading))   // the glyph points east
                 .shadow(color: .black.opacity(0.6), radius: 2)

@@ -14,6 +14,8 @@ final class FlightStore {
     private(set) var aircraft: [Aircraft] = []           // sorted nearest first
     private(set) var trails: [String: [CLLocationCoordinate2D]] = [:]
     private(set) var routes: [String: FlightRoute] = [:]
+    /// Registration records, keyed by ICAO hex. Fetched for helicopters and other special-role aircraft, which rarely have a route to show.
+    private(set) var info: [String: AircraftInfo] = [:]
     private(set) var lastUpdated: Date?
     private(set) var errorMessage: String?
     private(set) var home: CLLocationCoordinate2D
@@ -42,6 +44,7 @@ final class FlightStore {
     }
 
     private var routeLookups: Set<String> = []
+    private var infoLookups: Set<String> = []
     private var nextFetch = Date.distantPast
     private var loop: Task<Void, Never>?
     /// The loop's current wait. Cancelling it makes the loop look again straight away.
@@ -204,7 +207,9 @@ final class FlightStore {
                 track: r.track,
                 verticalRate: r.baro_rate ?? r.geom_rate,
                 coordinate: CLLocationCoordinate2D(latitude: lat, longitude: lon),
-                positionTime: now.addingTimeInterval(-age)
+                positionTime: now.addingTimeInterval(-age),
+                isHelicopter: r.category == "A7" || r.t.map(Aircraft.helicopterTypes.contains) == true,
+                isMilitary: (r.dbFlags ?? 0) & 1 != 0
             )
         }
         let inRange = fresh
@@ -227,6 +232,27 @@ final class FlightStore {
         for a in inRange where !a.callsign.isEmpty && !routeLookups.contains(a.callsign) {
             routeLookups.insert(a.callsign)
             Task { await lookupRoute(a.callsign) }
+        }
+        for a in inRange where (a.isHelicopter || a.role != nil) && !infoLookups.contains(a.id) {
+            infoLookups.insert(a.id)
+            Task { await lookupInfo(a.id) }
+        }
+    }
+
+    private func lookupInfo(_ hex: String) async {
+        guard let url = URL(string: "https://api.adsbdb.com/v0/aircraft/\(hex)") else { return }
+        do {
+            let (data, response) = try await session.data(from: url)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 200, let r = try? JSONDecoder().decode(AircraftInfoResponse.self, from: data).response.aircraft {
+                info[hex] = AircraftInfo(manufacturer: r.manufacturer, model: r.type, owner: r.registered_owner,
+                                         country: r.registered_owner_country_name,
+                                         photo: r.url_photo_thumbnail.flatMap(URL.init(string:)))
+            } else if status != 200 && status != 404 {
+                infoLookups.remove(hex)
+            }
+        } catch {
+            infoLookups.remove(hex)
         }
     }
 

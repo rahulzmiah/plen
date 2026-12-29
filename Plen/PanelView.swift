@@ -119,17 +119,17 @@ private struct AircraftRow: View {
     var body: some View {
         let sighting = store.sighting(of: aircraft, at: now)
         let route = store.routes[aircraft.callsign]
+        let kind = [aircraft.role, aircraft.typeName].compactMap { $0 }.joined(separator: " · ")
         Button { store.pinnedID = aircraft.id } label: {
             HStack(spacing: 12) {
-                Image(systemName: "airplane")
-                    .font(.system(size: 11, weight: .semibold))
+                CraftGlyph(helicopter: aircraft.isHelicopter, size: 11)
                     .rotationEffect(.degrees((aircraft.track ?? 90) - 90))
                     .foregroundStyle(.white.opacity(0.8))
                     .frame(width: 26, height: 26)
                     .background(.white.opacity(0.07), in: Circle())
                 VStack(alignment: .leading, spacing: 5) {
                     DotText(aircraft.displayName, cell: 1.9)
-                    Text(route.map { "\($0.origin.iata) → \($0.destination.iata)" } ?? aircraft.typeName ?? "Unknown")
+                    Text(route.map { "\($0.origin.iata) → \($0.destination.iata)" } ?? (kind.isEmpty ? "Unknown" : kind))
                         .font(.system(size: 10.5, weight: .light))
                         .foregroundStyle(Theme.secondary)
                 }
